@@ -5,7 +5,7 @@
 # Add inputs and outputs from these tool invocations to the build variables 
 C_SRCS += \
 ../source/main.c \
-../source/MAX10302.c \
+../source/MAX30102.c \
 ../source/TC2004_LCD.c \
 ../source/bpm_to_lcd.c \
 ../source/mtb.c \
@@ -13,7 +13,7 @@ C_SRCS += \
 
 C_DEPS += \
 ./source/main.d \
-./source/MAX10302.d \
+./source/MAX30102.d \
 ./source/TC2004_LCD.d \
 ./source/bpm_to_lcd.d \
 ./source/mtb.d \
@@ -21,7 +21,7 @@ C_DEPS += \
 
 OBJS += \
 ./source/main.o \
-./source/MAX10302.o \
+./source/MAX30102.o \
 ./source/TC2004_LCD.o \
 ./source/bpm_to_lcd.o \
 ./source/mtb.o \
@@ -40,6 +40,6 @@ source/%.o: ../source/%.c source/subdir.mk
 clean: clean-source
 
 clean-source:
-	-$(RM) ./source/main.d ./source/main.o ./source/MAX10302.d ./source/MAX10302.o ./source/TC2004_LCD.d ./source/TC2004_LCD.o ./source/bpm_to_lcd.d ./source/bpm_to_lcd.o ./source/mtb.d ./source/mtb.o ./source/semihost_hardfault.d ./source/semihost_hardfault.o
+	-$(RM) ./source/main.d ./source/main.o ./source/MAX30102.d ./source/MAX30102.o ./source/TC2004_LCD.d ./source/TC2004_LCD.o ./source/bpm_to_lcd.d ./source/bpm_to_lcd.o ./source/mtb.d ./source/mtb.o ./source/semihost_hardfault.d ./source/semihost_hardfault.o
 
 .PHONY: clean-source

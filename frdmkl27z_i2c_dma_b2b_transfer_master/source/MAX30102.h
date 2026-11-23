@@ -1,5 +1,5 @@
-#ifndef MAX10302_H
-#define MAX10302_H
+#ifndef MAX30102_H
+#define MAX30102_H
 
 #include <stdint.h>
 

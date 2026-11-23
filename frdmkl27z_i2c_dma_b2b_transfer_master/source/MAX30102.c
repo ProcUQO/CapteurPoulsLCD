@@ -3,7 +3,7 @@
 #include "clock_config.h"
 #include "fsl_i2c.h"
 #include "fsl_debug_console.h"
-#include "MAX10302.h"
+#include "MAX30102.h"
 #include <string.h>
 
 #define MAX_I2C I2C1
@@ -46,7 +46,7 @@ typedef struct
     int32_t moyenne; // niv moyen du signal
     uint32_t nb_echantillons; // compteur DEPUIS que le doigt est là
     uint32_t dernier_battement; // numéro d'échantillon du dernier battement
-    int32_t bpm; // lissé (stabilisé avec la moyenne)
+    int32_t bpm_centiemes; // lissé (stabilisé avec la moyenne)
     uint8_t en_battement; // 1( true) tant que le signal est pas redescendu
 } suivi_bpm_t;
 static suivi_bpm_t bsuivi;
@@ -178,11 +178,11 @@ int bpm_update(uint32_t ir_raw)
 
     // la moyenne de bpm est full simple, c'est le 3/4 de l'ancienne valeur + 1/4 de la nouvelle
     // moyenne mobile exponentielle (EMA)
-    int32_t bpm_instant = (FS_HZ * 60) / intervalle;
-    if(bsuivi.bpm == 0){
-        bsuivi.bpm = bpm_instant;
+    int32_t bpm_instant_centiemes = (FS_HZ * 60 * 100) / intervalle;
+    if(bsuivi.bpm_centiemes == 0){
+        bsuivi.bpm_centiemes = bpm_instant_centiemes;
     } else {
-        bsuivi.bpm = (bsuivi.bpm * 3 + bpm_instant) / 4;
+        bsuivi.bpm_centiemes = (bsuivi.bpm_centiemes * 3 + bpm_instant_centiemes) / 4;
     }
-    return bsuivi.bpm;
+    return (bsuivi.bpm_centiemes + 50) / 100;
 }

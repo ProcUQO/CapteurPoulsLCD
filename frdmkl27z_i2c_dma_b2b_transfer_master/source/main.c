@@ -2,18 +2,68 @@
 #include "pin_mux.h"
 #include "clock_config.h"
 #include "fsl_i2c.h"
+#include "fsl_port.h"
 #include "fsl_debug_console.h"
 
-#include "MAX10302.h"
+#include "MAX30102.h"
 #include "TC2004_LCD.h"
 #include "bpm_to_lcd.h"
 
+#define BPM_LIMITE_BASSE 60
+#define BPM_LIMITE_HAUTE 100
+#define FLASH_VERT_MS 100U
+#define DELAI_SANS_BATTEMENT_MS 2000U
+
+static volatile uint32_t temps_ms;
+static volatile uint32_t flash_vert_restant_ms;
+
+void SysTick_Handler(void)
+{
+    temps_ms++;
+    if (flash_vert_restant_ms > 0U && --flash_vert_restant_ms == 0U)
+    {
+        LED_GREEN_OFF();
+    }
+}
+
+static void leds_afficher_bpm(int bpm)
+{
+    flash_vert_restant_ms = 0U;
+    LED_GREEN_OFF();
+
+    if (bpm > BPM_LIMITE_HAUTE)
+    {
+        LED_BLUE_OFF();
+        LED_RED_ON();
+    }
+    else if (bpm >= BPM_LIMITE_BASSE)
+    {
+        LED_BLUE_OFF();
+        LED_RED_OFF();
+        LED_GREEN_ON();
+        flash_vert_restant_ms = FLASH_VERT_MS;
+    }
+    else
+    {
+        LED_RED_OFF();
+        LED_BLUE_ON();
+    }
+}
 
 int main(void)
 {
     BOARD_InitBootPins();
     BOARD_InitBootClocks();
     BOARD_InitDebugConsole();
+
+    LED_RED_INIT(LOGIC_LED_OFF);
+    LED_GREEN_INIT(LOGIC_LED_OFF);
+    LED_BLUE_INIT(LOGIC_LED_OFF);
+    PORT_SetPinMux(BOARD_LED_RED_GPIO_PORT, BOARD_LED_RED_GPIO_PIN, kPORT_MuxAsGpio);
+    PORT_SetPinMux(BOARD_LED_GREEN_GPIO_PORT, BOARD_LED_GREEN_GPIO_PIN, kPORT_MuxAsGpio);
+    PORT_SetPinMux(BOARD_LED_BLUE_GPIO_PORT, BOARD_LED_BLUE_GPIO_PIN, kPORT_MuxAsGpio);
+    leds_afficher_bpm(0);
+    SysTick_Config(SystemCoreClock / 1000U);
 
     // Initialisation des deux bus I2C
     i2c_master_config_t cfg;
@@ -28,7 +78,8 @@ int main(void)
 
     uint32_t red, ir;
     int bpm;
-    int dernier_bpm = -1;
+    int dernier_bpm = 0;
+    uint32_t dernier_battement_ms = 0;
 
     lcd_goto(0, 0);
     lcd_text("Moniteur cardiaque");
@@ -37,27 +88,35 @@ int main(void)
 
     while (1)
     {
+        bool doigt_absent = false;
         if (max_read_sample(&red, &ir))
         {
             bpm = bpm_update(ir);
 
-            // Pas de doigt
-            if (ir < MAX30102_FINGER_MIN)
+            doigt_absent = ir < MAX30102_FINGER_MIN;
+
+            // Chaque battement valide met à jour la LED et envoie le BPM sur la console série.
+            // Le LCD est réécrit seulement si le BPM affiché change.
+            if (bpm > 0)
             {
-                if (dernier_bpm != 0)
-                {
-                    bpm_to_lcd(0);
-                    dernier_bpm = 0;
-                }
-            }
-            // Nouveau battement valide
-            else if (bpm > 0 && bpm != dernier_bpm)
-            {
-                bpm_to_lcd(bpm);
+                dernier_battement_ms = temps_ms;
+                leds_afficher_bpm(bpm);
                 PRINTF("BPM=%d\r\n", bpm);
 
-                dernier_bpm = bpm;
+                if (bpm != dernier_bpm)
+                {
+                    bpm_to_lcd(bpm);
+                    dernier_bpm = bpm;
+                }
             }
+        }
+
+        if (dernier_bpm > 0 &&
+            (doigt_absent || temps_ms - dernier_battement_ms >= DELAI_SANS_BATTEMENT_MS))
+        {
+            leds_afficher_bpm(0);
+            bpm_to_lcd(0);
+            dernier_bpm = 0;
         }
     }
 }
