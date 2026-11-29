@@ -46,6 +46,8 @@ BOARD_InitPins:
     pull_enable: enable}
   - {pin_num: '63', peripheral: I2C1, signal: SDA, pin_signal: ADC0_SE7b/PTD6/LLWU_P15/SPI1_MOSI/LPUART0_RX/I2C1_SDA/SPI1_MISO/FXIO0_D6}
   - {pin_num: '64', peripheral: I2C1, signal: SCL, pin_signal: PTD7/SPI1_MISO/LPUART0_TX/I2C1_SCL/SPI1_MOSI/FXIO0_D7}
+  - {pin_num: '59', peripheral: UART2, signal: RX, pin_signal: PTD2/SPI0_MOSI/UART2_RX/TPM0_CH2/SPI0_MISO/FXIO0_D2}
+  - {pin_num: '60', peripheral: UART2, signal: TX, pin_signal: PTD3/SPI0_MISO/UART2_TX/TPM0_CH3/SPI0_MOSI/FXIO0_D3}
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS ***********
  */
 /* clang-format on */
@@ -96,6 +98,12 @@ void BOARD_InitPins(void)
                                         kPORT_MuxAlt2};
     /* PORTB1 (pin 36) is configured as I2C0_SDA */
     PORT_SetPinConfig(BOARD_INITPINS_I2C0_SDA_PORT, BOARD_INITPINS_I2C0_SDA_PIN, &I2C0_SDA);
+
+    /* PORTD2 (pin 59) is configured as UART2_RX */
+    PORT_SetPinMux(PORTD, 2U, kPORT_MuxAlt3);
+
+    /* PORTD3 (pin 60) is configured as UART2_TX */
+    PORT_SetPinMux(PORTD, 3U, kPORT_MuxAlt3);
 
     /* PORTD6 (pin 63) is configured as I2C1_SDA */
     PORT_SetPinMux(PORTD, 6U, kPORT_MuxAlt4);

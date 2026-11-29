@@ -1,6 +1,7 @@
 #include "board.h"
 #include "pin_mux.h"
 #include "clock_config.h"
+#include "peripherals.h"
 #include "fsl_i2c.h"
 #include "fsl_port.h"
 #include "fsl_debug_console.h"
@@ -8,10 +9,11 @@
 #include "MAX30102.h"
 #include "TC2004_LCD.h"
 #include "bpm_to_lcd.h"
+#include "XBeeS2C.h"
 
 #define BPM_LIMITE_BASSE 60
 #define BPM_LIMITE_HAUTE 100
-#define FLASH_VERT_MS 100U
+#define FLASH_MS 100U
 #define DELAI_SANS_BATTEMENT_MS 2000U
 
 static volatile uint32_t temps_ms;
@@ -41,7 +43,7 @@ static void leds_afficher_bpm(int bpm)
         LED_BLUE_OFF();
         LED_RED_OFF();
         LED_GREEN_ON();
-        flash_vert_restant_ms = FLASH_VERT_MS;
+        flash_vert_restant_ms = FLASH_MS;
     }
     else
     {
@@ -54,6 +56,7 @@ int main(void)
 {
     BOARD_InitBootPins();
     BOARD_InitBootClocks();
+    BOARD_InitBootPeripherals();
     BOARD_InitDebugConsole();
 
     LED_RED_INIT(LOGIC_LED_OFF);
@@ -86,8 +89,19 @@ int main(void)
 
     bpm_to_lcd(0);
 
+    bool led_xbee_allumee = false;
+    uint32_t debut_flash_xbee_ms = 0U;
+    XBee_SetLED(XBEE_LED_OFF);
+
     while (1)
     {
+        // SysTick mesure le délai, la boucle gère l’envoi UART bloquant.
+        if (led_xbee_allumee && temps_ms - debut_flash_xbee_ms >= FLASH_MS)
+        {
+            XBee_SetLED(XBEE_LED_OFF);
+            led_xbee_allumee = false;
+        }
+
         bool doigt_absent = false;
         if (max_read_sample(&red, &ir))
         {
@@ -101,6 +115,9 @@ int main(void)
             {
                 dernier_battement_ms = temps_ms;
                 leds_afficher_bpm(bpm);
+                XBee_SetLED(XBEE_LED_ON);
+                debut_flash_xbee_ms = temps_ms;
+                led_xbee_allumee = true;
                 PRINTF("BPM=%d\r\n", bpm);
 
                 if (bpm != dernier_bpm)
