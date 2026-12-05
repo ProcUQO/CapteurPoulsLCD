@@ -12,6 +12,8 @@
 #include "XBeeS2C.h"
 #include "menu.h"
 
+#include <stdio.h>
+
 #define BPM_LIMITE_BASSE 60
 #define BPM_LIMITE_HAUTE 100
 #define FLASH_MS 100U
@@ -147,7 +149,15 @@ int main(void)
                     debut_flash_xbee_ms = temps_ms;
                     led_xbee_allumee = true;
                 }
-                PRINTF("BPM=%d\r\n", bpm);
+                unsigned long total_s = dernier_battement_ms / 1000UL;
+                unsigned long heures = total_s / 3600UL;
+                unsigned long minutes = (total_s / 60UL) % 60UL;
+                unsigned long secondes = total_s % 60UL;
+                // Le compteur 32 bits en millisecondes atteint au plus 1193 heures.
+                char horodatage[sizeof("T+1193:00:00")];
+                (void)snprintf(horodatage, sizeof(horodatage), "T+%02lu:%02lu:%02lu",
+                               heures, minutes, secondes);
+                PRINTF("[%s] BPM=%d\r\n", horodatage, bpm);
 
                 if (bpm != dernier_bpm)
                 {
