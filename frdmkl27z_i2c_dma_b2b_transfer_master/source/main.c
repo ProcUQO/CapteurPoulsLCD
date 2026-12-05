@@ -10,6 +10,7 @@
 #include "TC2004_LCD.h"
 #include "bpm_to_lcd.h"
 #include "XBeeS2C.h"
+#include "menu.h"
 
 #define BPM_LIMITE_BASSE 60
 #define BPM_LIMITE_HAUTE 100
@@ -88,15 +89,37 @@ int main(void)
     lcd_text("Moniteur cardiaque");
 
     bpm_to_lcd(0);
+    menu_init();
 
+    bool leds_etaient_actives = menu_leds_actives();
     bool led_xbee_allumee = false;
     uint32_t debut_flash_xbee_ms = 0U;
     XBee_SetLED(XBEE_LED_OFF);
 
     while (1)
     {
+        menu_update(temps_ms);
+        bool leds_actives = menu_leds_actives();
+        bool zigbee_actif = menu_zigbee_actif();
+
+        if (leds_actives != leds_etaient_actives)
+        {
+            if (!leds_actives)
+            {
+                flash_vert_restant_ms = 0U;
+                LED_GREEN_OFF();
+                LED_RED_OFF();
+                LED_BLUE_OFF();
+            }
+            else if (dernier_bpm < BPM_LIMITE_BASSE || dernier_bpm > BPM_LIMITE_HAUTE)
+            {
+                leds_afficher_bpm(dernier_bpm);
+            }
+            leds_etaient_actives = leds_actives;
+        }
+
         // SysTick mesure le délai, la boucle gère l’envoi UART bloquant.
-        if (led_xbee_allumee && temps_ms - debut_flash_xbee_ms >= FLASH_MS)
+        if (led_xbee_allumee && (!zigbee_actif || temps_ms - debut_flash_xbee_ms >= FLASH_MS))
         {
             XBee_SetLED(XBEE_LED_OFF);
             led_xbee_allumee = false;
@@ -114,10 +137,16 @@ int main(void)
             if (bpm > 0)
             {
                 dernier_battement_ms = temps_ms;
-                leds_afficher_bpm(bpm);
-                XBee_SetLED(XBEE_LED_ON);
-                debut_flash_xbee_ms = temps_ms;
-                led_xbee_allumee = true;
+                if (leds_actives)
+                {
+                    leds_afficher_bpm(bpm);
+                }
+                if (zigbee_actif)
+                {
+                    XBee_SetLED(XBEE_LED_ON);
+                    debut_flash_xbee_ms = temps_ms;
+                    led_xbee_allumee = true;
+                }
                 PRINTF("BPM=%d\r\n", bpm);
 
                 if (bpm != dernier_bpm)
@@ -131,7 +160,10 @@ int main(void)
         if (dernier_bpm > 0 &&
             (doigt_absent || temps_ms - dernier_battement_ms >= DELAI_SANS_BATTEMENT_MS))
         {
-            leds_afficher_bpm(0);
+            if (leds_actives)
+            {
+                leds_afficher_bpm(0);
+            }
             bpm_to_lcd(0);
             dernier_bpm = 0;
         }
